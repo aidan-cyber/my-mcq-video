@@ -1,0 +1,58 @@
+[
+  {
+    "id": "MC-example",
+    "type": "multiple_choice",
+    "question": "Which of the following best describes an example question for this template?",
+    "options": [
+      {
+        "text": "This is a placeholder option used only to demonstrate the schema.",
+        "isCorrect": true,
+        "misconception": ""
+      },
+      {
+        "text": "This is a distractor option with an example misconception note.",
+        "isCorrect": false,
+        "misconception": "Placeholder misconception text explaining why this option is tempting."
+      }
+    ],
+    "narration": "Placeholder narration script -- see docs/script-writing-instructions.md for the real generation rules.",
+    "audioFileName": "MC-example.mp3",
+    "durationInSeconds": 10,
+    "correctRevealTimeSeconds": 6,
+    "triggerFrames": {
+      "bannerMoveUp": 100,
+      "options": [
+        { "startFrame": 150, "endFrame": 250 },
+        { "startFrame": 250, "endFrame": 350 }
+      ]
+    }
+  },
+  {
+    "id": "SA-example",
+    "type": "short_answer",
+    "question": "Placeholder short-answer question text for schema demonstration.",
+    "marks": 4,
+    "taskWord": "Describe",
+    "sampleAnswer": "Placeholder sample answer text.",
+    "sampleAnswerBySerial": [
+      { "serial": 1, "text": "Placeholder sentence one of the sample answer." },
+      { "serial": 2, "text": "Placeholder sentence two of the sample answer." }
+    ],
+    "rubric": [
+      "Placeholder rubric criterion one.",
+      "Placeholder rubric criterion two."
+    ],
+    "narration": "Placeholder narration script -- see docs/script-writing-instructions.md for the real generation rules.",
+    "audioFileName": "SA-example.mp3",
+    "durationInSeconds": 12,
+    "triggerFrames": {
+      "bannerMoveUp": 100,
+      "exemplarReveal": 300,
+      "taskWordCircle": 120,
+      "criteria": [
+        { "startFrame": 400, "endFrame": 500 },
+        { "startFrame": 500, "endFrame": 600 }
+      ]
+    }
+  }
+]
