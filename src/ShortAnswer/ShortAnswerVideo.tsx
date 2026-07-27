@@ -1,205 +1,170 @@
 import React from "react";
-import {
-  AbsoluteFill,
-  Audio,
-  interpolate,
-  spring,
-  useCurrentFrame,
-  useVideoConfig,
-  staticFile,
-} from "remotion";
+import { AbsoluteFill, Audio, Easing, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import type { ShortAnswerProps } from "./types";
+import { GridBackground } from "../components/GridBackground";
+import { Logo } from "../components/Logo";
+import { Footer } from "../components/Footer";
+import { AnimatedBanner } from "../components/AnimatedBanner";
+import { WipeOnHighlight } from "../components/WipeOnHighlight";
+import { sequentialHighlightProgress } from "../components/sequentialHighlightProgress";
+import {
+  estimateBannerHeight,
+  estimateQuestionFontSize,
+} from "../components/estimateBannerHeight";
 
-const saAudio = staticFile("audio/SA_Q1.mp3");
+const BEZIER_X = Easing.bezier(0.43, 0.0, 0.13, 1.0);
+const SPRING_CONFIG = { stiffness: 150, damping: 15, mass: 1 };
+const PANELS_ENTRANCE_DURATION_FRAMES_FACTOR = 1.5;
+const BANNER_REST_Y = 59.1;
+const BANNER_TO_PANELS_GAP = 40;
+const QUESTION_MAX_LINES = 3;
+const HIGHLIGHT_COLOR = "#74C381";
 
 export const ShortAnswerVideo: React.FC<ShortAnswerProps> = ({
   question,
-  sampleAnswer,
+  marks,
+  taskWord,
+  sampleAnswerBySerial,
   rubric,
+  audioFileName,
+  triggerFrames,
+  writtenBy,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig(); // keep fps in sync with Composition
+  const { fps } = useVideoConfig();
+  const marksLine = `(${marks} marks)`;
+  // Marks flow inline after the question text (not on a forced separate
+  // line), so estimate layout off the combined text.
+  const displayText = `${question} ${marksLine}`;
+  const questionFontSize = estimateQuestionFontSize(displayText, QUESTION_MAX_LINES);
+  const panelsTop = BANNER_REST_Y + estimateBannerHeight(displayText) + BANNER_TO_PANELS_GAP;
 
-  const SECTION_DELAY = fps * 1; // 1 second between each section
+  const bannerRestFrame = Math.max(triggerFrames.bannerMoveUp, fps * 1) + fps * 1;
+  const panelsEntranceEnd = bannerRestFrame + fps * PANELS_ENTRANCE_DURATION_FRAMES_FACTOR;
 
-  const fade = (start: number) =>
-    interpolate(frame, [start, start + fps * 0.2], [0, 1], {
-      extrapolateRight: "clamp",
-    });
+  const panelsProgress = interpolate(frame, [bannerRestFrame, panelsEntranceEnd], [0, 1], {
+    easing: BEZIER_X,
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const leftPanelX = interpolate(panelsProgress, [0, 1], [-1920, 0]);
+  const rightPanelX = interpolate(panelsProgress, [0, 1], [1920, 0]);
 
-  const slideUp = (start: number) => {
-    const progress = spring({
-      frame: frame - start,
-      fps,
-      config: {
-        damping: 12,
-        stiffness: 120,
-      },
-    });
-
-    return interpolate(progress, [0, 1], [20, 0], {
-      extrapolateRight: "clamp",
-    });
-  };
+  const criteriaCount = triggerFrames.criteria.length;
 
   return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: "#082752",
-        color: "white",
-        padding: "60px",
-        fontFamily: "InterVariable, sans-serif",
-      }}
-    >
-      {/* This audio file now also drives the composition duration */}
-      <Audio src={saAudio} />
+    <AbsoluteFill style={{ fontFamily: "InterVariable, sans-serif" }}>
+      <GridBackground />
+      <Audio src={staticFile(`audio/${audioFileName}`)} />
 
-      {/* QUESTION */}
+      <AnimatedBanner
+        question={question}
+        moveUpTriggerFrame={triggerFrames.bannerMoveUp}
+        extraLine={marksLine}
+        fontSize={questionFontSize}
+        highlightWord={taskWord ?? undefined}
+        highlightTriggerFrame={triggerFrames.taskWordCircle}
+        highlightFadeOutAtFrame={triggerFrames.criteria[0]?.startFrame}
+      />
+
       <div
         style={{
-          opacity: fade(0),
-          transform: `translateY(${slideUp(0)}px)`,
-          fontSize: 48,
-          fontWeight: 700,
-          marginBottom: 40,
+          position: "absolute",
+          top: panelsTop,
+          left: 100,
+          width: "52%",
+          bottom: 60,
+          backgroundColor: "white",
+          border: "6px solid #45BB48",
+          borderRadius: 12,
+          padding: 40,
+          fontSize: 24,
+          lineHeight: "36px",
+          color: "#1A1A1A",
+          opacity: panelsProgress,
+          transform: `translateX(${leftPanelX}px)`,
         }}
       >
-        {question}
+        {sampleAnswerBySerial.map((segment, i) => {
+          const window = triggerFrames.criteria[i];
+          const progress = window
+            ? sequentialHighlightProgress(frame, window, i === criteriaCount - 1)
+            : 0;
+          return (
+            <React.Fragment key={segment.serial}>
+              {i > 0 && " "}
+              <WipeOnHighlight text={segment.text} color={HIGHLIGHT_COLOR} progress={progress} />
+            </React.Fragment>
+          );
+        })}
       </div>
 
-      {/* SAMPLE ANSWER */}
       <div
         style={{
-          opacity: fade(SECTION_DELAY),
-          transform: `translateY(${slideUp(SECTION_DELAY)}px)`,
-          backgroundColor: "#1E5489",
+          position: "absolute",
+          top: panelsTop,
+          left: "58%",
+          right: 100,
+          bottom: 60,
+          backgroundColor: "#45BB48",
+          borderRadius: 12,
           padding: 24,
-          borderRadius: 16,
-          border: "4px solid #3581C0",
-          fontSize: 28,
-          marginBottom: 40,
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+          opacity: panelsProgress,
+          transform: `translateX(${rightPanelX}px)`,
         }}
       >
-        <strong style={{ color: "#45BB48" }}>Sample Answer:</strong>
-        <div style={{ marginTop: 12 }}>{sampleAnswer}</div>
-      </div>
-
-      {/* RUBRIC */}
-      <div
-        style={{
-          opacity: fade(SECTION_DELAY * 2),
-          transform: `translateY(${slideUp(SECTION_DELAY * 2)}px)`,
-        }}
-      >
-        <strong style={{ fontSize: 34, color: "#45BB48" }}>
-          Marking Rubric
-        </strong>
-
-        <ul
+        <div
           style={{
-            marginTop: 20,
-            fontSize: 26,
-            listStyle: "none",
-            paddingLeft: 0,
+            position: "absolute",
+            top: -18,
+            left: 24,
+            backgroundColor: "#45BB48",
+            color: "white",
+            fontSize: 23,
+            fontWeight: 700,
+            borderRadius: 999,
+            padding: "8px 24px",
           }}
         >
-          {rubric.map((item, i) => (
-            <li
-              key={i}
-              style={{
-                marginBottom: 16,
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 12,
-                opacity: fade(SECTION_DELAY * 2 + i * 8),
-                transform: `translateY(${slideUp(
-                  SECTION_DELAY * 2 + i * 8
-                )}px)`,
-              }}
-            >
-              <svg width={48} height={48} viewBox="0 0 26 20" fill="none">
-                <path
-                  d="M2 10.5 L9.5 18 L24 2"
-                  stroke="#45BB48"
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+          Criteria
+        </div>
 
-      {/* LOGO BOTTOM RIGHT */}
-      <div
-        style={{
-          position: "absolute",
-          bottom: 20,
-          right: 20,
-          width: 50,
-          height: 50,
-        }}
-      >
-        <svg
-          viewBox="0 0 189.1 189.1"
-          xmlns="http://www.w3.org/2000/svg"
-          style={{ width: "100%", height: "100%", fill: "white" }}
-        >
-          <path d="M189.1,0v53.58C159.51,53.58,135.52,29.56,135.52,0h53.58Z" />
-          <path d="M124.49,69.34h64.61v50.43h-69.34c-13.93,0-26.54-5.64-35.65-14.78-9.14-9.14-14.78-21.75-14.78-35.65V0h50.43v64.61c0,2.59,2.11,4.73,4.73,4.73Z" />
-          <path d="M55.15,138.68h133.95v50.43H50.43c-13.93,0-26.54-5.64-35.65-14.78-9.14-9.14-14.78-21.75-14.78-35.65V0h50.43v133.95c0,2.59,2.11,4.73,4.73,4.73Z" />
-        </svg>
-      </div>
+        {rubric.map((item, i) => {
+          const window = triggerFrames.criteria[i];
+          const isLast = i === criteriaCount - 1;
+          const progress = window ? sequentialHighlightProgress(frame, window, isLast) : 0;
 
-      {/* CHILLIS TOP RIGHT */}
-      <div
-        style={{
-          position: "absolute",
-          top: 20,
-          right: 20,
-          display: "flex",
-          gap: 12,
-          fontSize: 48,
-        }}
-      >
-        {[0, 1, 2].map((index) => {
-          const delay = SECTION_DELAY * 3 + fps * 0.2 * index;
-          const fadeIn = interpolate(
-            frame,
-            [delay, delay + fps * 0.2],
-            [0, 1],
-            { extrapolateRight: "clamp" }
-          );
-          const bounceProgress = spring({
-            frame: frame - delay,
-            fps,
-            config: {
-              damping: 12,
-              stiffness: 120,
-            },
-          });
-          const bounce = interpolate(
-            bounceProgress,
-            [0, 0.6, 1],
-            [20, -8, 0],
-            { extrapolateRight: "clamp" }
-          );
+          const attack = spring({ frame: frame - (window?.startFrame ?? 0), fps, config: SPRING_CONFIG });
+          const release =
+            !isLast && window && frame >= window.endFrame
+              ? spring({ frame: frame - window.endFrame, fps, config: SPRING_CONFIG })
+              : 0;
+          const scale = 1 + 0.05 * attack - 0.05 * release;
 
           return (
             <div
-              key={index}
+              key={i}
               style={{
-                opacity: fadeIn,
-                transform: `translateY(${bounce}px)`,
+                backgroundColor: "#CBF0D1",
+                borderRadius: 12,
+                padding: 24,
+                fontSize: 24,
+                lineHeight: "32px",
+                color: "#333",
+                transform: `scale(${scale})`,
               }}
             >
-              🌶️
+              <WipeOnHighlight text={item} color={HIGHLIGHT_COLOR} progress={progress} />
             </div>
           );
         })}
       </div>
+
+      <Footer writtenBy={writtenBy} />
+      <Logo />
     </AbsoluteFill>
   );
 };
